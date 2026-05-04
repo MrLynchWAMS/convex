@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Convex Lens Ray Diagram Simulation</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0fdf4;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 100%;
+            text-align: center;
+            position: relative;
+        }
+        h1 { margin-top: 0; color: #166534; font-size: 24px; }
+        
+        .notebook-panel {
+            background: #fffbeb;
+            border: 2px solid #fbbf24;
+            border-left: 8px solid #f59e0b;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            text-align: left;
+            border-radius: 4px 8px 8px 4px;
+            font-size: 16px;
+            line-height: 1.5;
+            color: #333;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.02);
+            position: relative;
+            min-height: 80px;
+        }
+        .notebook-panel::before {
+            content: 'NOTES & INSTRUCTIONS';
+            position: absolute;
+            top: -10px;
+            left: 10px;
+            background: #f59e0b;
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .canvas-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        canvas {
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            cursor: crosshair;
+            touch-action: none;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* Quiz Panel Styles */
+        #quizPanel {
+            display: none;
+            background: #f8fafc;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: left;
+            flex-direction: column;
+            justify-content: center;
+            box-sizing: border-box;
+            width: 600px;
+            max-width: 100%;
+            min-height: 350px;
+        }
+        #quizPanel h2 { margin-top: 0; color: #1e293b; }
+        .quiz-option {
+            background: white;
+            border: 2px solid #e2e8f0;
+            padding: 12px 20px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .quiz-option:hover { background: #f1f5f9; border-color: #cbd5e1; }
+        .quiz-option.correct { background: #dcfce7; border-color: #22c55e; color: #166534; }
+        .quiz-option.incorrect { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f1f5f9;
+            padding: 10px 20px;
+            border-radius: 8px;
+            min-height: 44px;
+        }
+        button {
+            background: #16a34a;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        button:hover:not(:disabled) { background: #15803d; transform: scale(1.02); }
+        button:disabled { background: #86efac; cursor: not-allowed; }
+        #prevBtn { background: #64748b; }
+        #prevBtn:hover:not(:disabled) { background: #475569; }
+        
+        #restartBtn { background: #eab308; display: none; }
+        #restartBtn:hover:not(:disabled) { background: #ca8a04; }
+
+        #feedback {
+            font-weight: bold;
+            color: #d97706;
+            margin: 10px 0;
+            min-height: 24px;
+            font-size: 16px;
+            padding: 0 10px;
+        }
+        .score-display {
+            font-weight: bold;
+            color: #047857;
+            font-size: 18px;
+        }
+        .highlight {
+            color: #b45309;
+            font-weight: bold;
+        }
+
+        /* Modal Styles */
+        #modalOverlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            max-width: 400px;
+            width: 90%;
+        }
+        .modal-content h2 { margin-top: 0; color: #1f2937; }
+        .modal-content p { font-size: 18px; margin-bottom: 25px; }
+        .modal-buttons { display: flex; justify-content: space-around; gap: 15px; }
+        #modalCancelBtn { background: #64748b; }
+        #modalCancelBtn:hover { background: #475569; }
+        #modalSubmitBtn { background: #2563eb; }
+        #modalSubmitBtn:hover { background: #1d4ed8; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Creating a Ray Diagram (Convex Lens)</h1>
+    
+    <div class="notebook-panel" id="instructions">
+        Loading simulation...
+    </div>
+    
+    <div class="canvas-container">
+        <canvas id="simCanvas" width="600" height="350"></canvas>
+        <div id="quizPanel">
+            <h2 id="quizQuestion">Question text here?</h2>
+            <div id="quizOptions"></div>
+        </div>
+    </div>
+    
+    <div id="feedback"></div>
+
+    <div class="controls">
+        <button id="prevBtn" disabled>Back</button>
+        <button id="restartBtn">Restart Practice</button>
+        <div class="score-display" id="scoreDisplay">Practice Score: 0%</div>
+        <button id="nextBtn" disabled>Start Lesson</button>
+    </div>
+</div>
+
+<!-- Custom Confirmation Modal -->
+<div id="modalOverlay">
+    <div class="modal-content">
+        <h2>Submit Final Score?</h2>
+        <p>Are you sure you are ready to submit your final score of <strong id="modalScoreDisplay" style="color:#047857;"></strong><strong>%</strong> to your teacher?</p>
+        <div class="modal-buttons">
+            <button id="modalCancelBtn">Cancel</button>
+            <button id="modalSubmitBtn">Yes, Submit</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 1. PLATFORM INTEGRATION (IterātED Simulation Bridge) ---
+    function submitSimulation(simData = null) {
+        const message = {
+            action: "SIM_COMPLETE"
+        };
+
+        if (simData !== null && simData !== undefined) {
+            message.simData = simData;
+        }
+
+        const parentOrigin = "*"; 
+        window.parent.postMessage(message, parentOrigin);
+    }
+
+
+    // --- 2. SIMULATION DATA & PHASES ---
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const instructionsEl = document.getElementById('instructions');
+    const feedbackEl = document.getElementById('feedback');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const quizPanel = document.getElementById('quizPanel');
+    const quizQuestion = document.getElementById('quizQuestion');
+    const quizOptionsContainer = document.getElementById('quizOptions');
+
+    let phaseIndex = 0; 
+    let currentPhase = null;
+    let isDrawing = false;
+    let drawStartX = 0, drawStartY = 0;
+    let currentX = 0, currentY = 0;
+    let userDrawnLine = null; 
+    let showTrueNormal = false;
+    let isSubmitted = false;
+    let quizAnsweredCorrectly = false;
+    
+    let totalAttempts = 0;
+    let totalAccuracy = 0; 
+    let currentScore = 0;
+
+    // Simulation Constants
+    const CY = 175; // Principal Axis Y
+    const LENS_X = 300; // Lens Center X
+    const F_LEN = 100; // Focal Length
+
+    const buildPhases = () => [
+        () => ({
+            mode: 'notes',
+            text: "<b>Welcome to Ray Diagrams!</b><br><br>To find out where an image will form on a <b>Convex Lens</b>, we only need to trace a few specific paths of light. We use a simplified model called the <span class='highlight'>Thin Lens Approximation</span>.<br><br><b>The Setup:</b><br>1. The dashed horizontal line is the <b>Principal Axis</b>.<br>2. The blue dots marked <b>F</b> are the <b>Focal Points</b>.<br>3. We assume light bends exactly once when it hits the vertical center line of the lens.",
+            lensConfig: { type: 'intro' }
+        }),
+        () => ({
+            mode: 'learn',
+            text: "<b>LEARN 1: The Parallel Ray</b><br>The first principal ray enters the lens <i>parallel</i> to the Principal Axis.<br><br>👉 <b>Click the red dot</b> on the lens to see how it refracts. Rule: <span class='highlight'>A parallel ray always bends through the far Focal Point (F).</span>",
+            lensConfig: { objX: 100, objY: 75, type: 'ray1' },
+            ray: { startX: 100, startY: 75, endX: LENS_X, endY: 75 },
+            correctAngle: Math.atan2(CY - 75, (LENS_X + F_LEN) - LENS_X)
+        }),
+        () => ({
+            mode: 'learn',
+            text: "<b>LEARN 2: The Center Ray</b><br>The second principal ray goes straight toward the exact <i>optical center</i> of the lens.<br><br>👉 <b>Click the red dot</b> to see how it refracts. Rule: <span class='highlight'>A ray through the center continues perfectly straight without bending.</span>",
+            lensConfig: { objX: 100, objY: 75, type: 'ray2' },
+            ray: { startX: 100, startY: 75, endX: LENS_X, endY: CY },
+            correctAngle: Math.atan2(CY - 75, LENS_X - 100)
+        }),
+        () => ({
+            mode: 'learn',
+            text: "<b>LEARN 3: The Focal Ray</b><br>The third principal ray passes through the <i>near Focal Point (F)</i> before hitting the lens.<br><br>👉 <b>Click the red dot</b> to see how it refracts. Rule: <span class='highlight'>A ray through the near focal point exits parallel to the axis.</span>",
+            lensConfig: { objX: 100, objY: 75, type: 'ray3' },
+            ray: { startX: 100, startY: 75, endX: LENS_X, endY: 275 }, // slope: dy=100, dx=100, through (200, 175) -> hits 300 at 275
+            correctAngle: 0 // Parallel
+        }),
+        () => ({
+            mode: 'quiz',
+            text: "<b>Pop Quiz!</b>",
+            question: "According to the rules, if a ray of light enters the convex lens PARALLEL to the principal axis, how will it exit?",
+            options: ["It bounces backward.", "It exits perfectly parallel.", "It bends and passes through the far Focal Point (F).", "It bends and passes straight through the optical center."],
+            correctIndex: 2
+        }),
+        () => ({
+            mode: 'practice',
+            text: "<b>PRACTICE 1: The Parallel Ray</b><br>Now it's your turn. The yellow light is entering parallel to the axis.<br><br>👉 <b>Click the red dot and draw the refracted ray.</b> Hint: It must pass precisely through the far Focal Point (F)!",
+            lensConfig: { objX: 100, objY: 75, type: 'ray1' },
+            ray: { startX: 100, startY: 75, endX: LENS_X, endY: 75 },
+            correctAngle: Math.atan2(CY - 75, (LENS_X + F_LEN) - LENS_X)
+        }),
+        () => ({
+            mode: 'practice',
+            text: "<b>PRACTICE 2: The Center Ray</b><br>The light is entering aimed directly at the optical center (where the axes cross).<br><br>👉 <b>Click the red dot and draw the refracted ray.</b> Does it bend?",
+            lensConfig: { objX: 100, objY: 75, type: 'ray2' },
+            ray: { startX: 100, startY: 75, endX: LENS_X, endY: CY },
+            correctAngle: Math.atan2(CY - 75, LENS_X - 100)
+        }),
+        () => ({
+            mode: 'practice',
+            text: "<b>PRACTICE 3: The Focal Ray</b><br>The light has passed through the near Focal Point (F) before hitting the lens.<br><br>👉 <b>Draw the refracted ray.</b> Hint: It exits completely flat (parallel).",
+            lensConfig: { objX: 100, objY: 75, type: 'ray3' },
+            ray: { startX: 100, startY: 75, endX: LENS_X, endY: 275 },
+            correctAngle: 0
+        }),
+        () => {
+            // Randomize Object Position (Height and X distance)
+            const objX = 50 + Math.random() * 100; // Between 50 and 150
+            const objY = 50 + Math.random() * 100; // Between 50 and 150 (above axis)
+            return {
+                mode: 'practice',
+                text: "<b>PRACTICE 4: Random Parallel Ray</b><br>The object has moved! The ray enters parallel to the axis.<br><br>👉 <b>Draw the refracted ray.</b> (Parallel -> Focal Point)",
+                lensConfig: { objX: objX, objY: objY, type: 'ray1' },
+                ray: { startX: objX, startY: objY, endX: LENS_X, endY: objY },
+                correctAngle: Math.atan2(CY - objY, (LENS_X + F_LEN) - LENS_X)
+            };
+        },
+        () => {
+            const objX = 50 + Math.random() * 100; 
+            const objY = 50 + Math.random() * 100;
+            return {
+                mode: 'practice',
+                text: "<b>PRACTICE 5: Random Center Ray</b><br>Final challenge. The object is in a new spot, sending a ray to the optical center.<br><br>👉 <b>Draw the refracted ray.</b>",
+                lensConfig: { objX: objX, objY: objY, type: 'ray2' },
+                ray: { startX: objX, startY: objY, endX: LENS_X, endY: CY },
+                correctAngle: Math.atan2(CY - objY, LENS_X - objX)
+            };
+        },
+        () => ({
+            mode: 'complete',
+            text: "<b>Simulation Complete!</b><br>You've successfully traced all three principal rays of a convex lens! Let's see how you did.",
+            lensConfig: null, ray: null
+        })
+    ];
+
+    let phasesConfig = [];
+
+    // --- 3. GRAPHICS & MATH ---
+    function initPhase() {
+        if (phasesConfig.length === 0) {
+            phasesConfig = buildPhases().map(fn => fn());
+        }
+        
+        currentPhase = phasesConfig[phaseIndex];
+        instructionsEl.innerHTML = currentPhase.text;
+        
+        userDrawnLine = null;
+        isDrawing = false;
+        showTrueNormal = false;
+        quizAnsweredCorrectly = false;
+        feedbackEl.innerText = "";
+        
+        if (currentPhase.mode === 'quiz') {
+            document.getElementById('simCanvas').style.display = 'none';
+            quizPanel.style.display = 'flex';
+            setupQuiz(currentPhase);
+            prevBtn.style.display = 'none';
+            nextBtn.style.display = 'block';
+            nextBtn.disabled = true;
+            restartBtn.style.display = 'none';
+            feedbackEl.innerText = "Answer the question to continue.";
+            feedbackEl.style.color = "#64748b";
+        } 
+        else if (currentPhase.mode === 'complete') {
+            document.getElementById('simCanvas').style.display = 'block';
+            quizPanel.style.display = 'none';
+            
+            const finalScore = totalAttempts === 0 ? 0 : Math.round(totalAccuracy / totalAttempts);
+            
+            prevBtn.style.display = 'none';
+            restartBtn.style.display = 'block';
+
+            if (isSubmitted) {
+                feedbackEl.style.color = "#10b981";
+                feedbackEl.innerText = `Score of ${finalScore}% submitted successfully!`;
+                nextBtn.style.display = 'none';
+            } else if (finalScore >= 80) {
+                feedbackEl.style.color = "#10b981";
+                feedbackEl.innerText = `Great effort! Final Average Accuracy: ${finalScore}%. You passed!`;
+                nextBtn.innerText = "Submit Score";
+                nextBtn.disabled = false;
+                nextBtn.style.display = 'block';
+            } else {
+                feedbackEl.style.color = "#ef4444";
+                feedbackEl.innerText = `Your average score is ${finalScore}%. You need at least 80% to submit. Please click Restart Practice to try again.`;
+                nextBtn.style.display = 'none';
+            }
+            draw();
+        } 
+        else {
+            document.getElementById('simCanvas').style.display = 'block';
+            quizPanel.style.display = 'none';
+            
+            prevBtn.style.display = 'block';
+            restartBtn.style.display = 'none';
+            nextBtn.style.display = 'block';
+            nextBtn.innerText = "Next";
+            nextBtn.disabled = true;
+            prevBtn.disabled = phaseIndex === 0;
+
+            if (currentPhase.mode === 'notes') {
+                nextBtn.disabled = false;
+            }
+            draw();
+        }
+    }
+
+    function setupQuiz(phase) {
+        quizQuestion.innerText = phase.question;
+        quizOptionsContainer.innerHTML = '';
+        phase.options.forEach((opt, idx) => {
+            const btn = document.createElement('div');
+            btn.className = 'quiz-option';
+            btn.innerText = opt;
+            btn.onclick = () => handleQuizAnswer(idx, phase.correctIndex, btn);
+            quizOptionsContainer.appendChild(btn);
+        });
+    }
+
+    function handleQuizAnswer(selectedIndex, correctIndex, btnElement) {
+        if (quizAnsweredCorrectly) return; 
+        const allBtns = document.querySelectorAll('.quiz-option');
+        allBtns.forEach(b => b.classList.remove('correct', 'incorrect'));
+
+        if (selectedIndex === correctIndex) {
+            btnElement.classList.add('correct');
+            feedbackEl.innerText = "Correct! Click Next to continue.";
+            feedbackEl.style.color = "#10b981";
+            quizAnsweredCorrectly = true;
+            nextBtn.disabled = false;
+        } else {
+            btnElement.classList.add('incorrect');
+            feedbackEl.innerText = "Incorrect! Restarting tutorial to make sure you read the rules...";
+            feedbackEl.style.color = "#ef4444";
+            setTimeout(() => {
+                phaseIndex = 0; 
+                initPhase();
+            }, 2500);
+        }
+    }
+
+    // -- Drawing Engine --
+    function drawArrow(fromX, fromY, toX, toY, color) {
+        const headlen = 12; 
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        ctx.beginPath();
+        ctx.moveTo(fromX, fromY);
+        ctx.lineTo(toX, toY);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+        ctx.lineTo(toX, toY);
+        ctx.fillStyle = color;
+        ctx.fill();
+    }
+
+    function drawObject(x, y) {
+        // Draw an upright arrow representing the object
+        ctx.beginPath();
+        ctx.moveTo(x, CY);
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 8, y + 10);
+        ctx.lineTo(x + 8, y + 10);
+        ctx.closePath();
+        ctx.fillStyle = "#475569";
+        ctx.fill();
+        
+        ctx.font = "bold 14px Arial";
+        ctx.fillText("Object", x - 20, y - 10);
+    }
+
+    function drawBaseScene() {
+        // Principal Axis
+        ctx.beginPath();
+        ctx.moveTo(0, CY);
+        ctx.lineTo(canvas.width, CY);
+        ctx.strokeStyle = "#94a3b8"; // Gray dashed
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Convex Lens (Ellipse)
+        ctx.beginPath();
+        ctx.ellipse(LENS_X, CY, 15, 120, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.15)";
+        ctx.fill();
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Thin Lens vertical center line
+        ctx.beginPath();
+        ctx.moveTo(LENS_X, CY - 130);
+        ctx.lineTo(LENS_X, CY + 130);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Focal Points
+        const focalPoints = [LENS_X - F_LEN, LENS_X + F_LEN];
+        ctx.fillStyle = "#0369a1";
+        ctx.font = "bold 16px Arial";
+        focalPoints.forEach(fx => {
+            ctx.beginPath();
+            ctx.arc(fx, CY, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText("F", fx - 5, CY + 22);
+        });
+    }
+
+    function draw() {
+        if (currentPhase.mode === 'quiz' || (currentPhase.mode === 'complete' && !currentPhase.lensConfig)) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        drawBaseScene();
+
+        const p = currentPhase;
+        if (!p.lensConfig) return;
+        
+        if (p.lensConfig.objX && p.lensConfig.objY) {
+            drawObject(p.lensConfig.objX, p.lensConfig.objY);
+        }
+
+        const inc = p.ray ? { x: p.ray.endX, y: p.ray.endY } : null;
+
+        // Incident Ray
+        if (p.ray) {
+            drawArrow(p.ray.startX, p.ray.startY, p.ray.endX, p.ray.endY, "#eab308"); 
+        }
+
+        // True Refracted Ray
+        if (showTrueNormal && inc) {
+            const length = 400; // Long enough to shoot off screen
+            const endX = inc.x + Math.cos(p.correctAngle) * length;
+            const endY = inc.y + Math.sin(p.correctAngle) * length;
+            
+            ctx.beginPath();
+            ctx.moveTo(inc.x, inc.y);
+            ctx.lineTo(endX, endY);
+            ctx.strokeStyle = "rgba(16, 185, 129, 0.6)"; // Green
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Arrow head midway
+            const midX = inc.x + Math.cos(p.correctAngle) * 100;
+            const midY = inc.y + Math.sin(p.correctAngle) * 100;
+            drawArrow(inc.x, inc.y, midX, midY, "rgba(16, 185, 129, 0.9)");
+        }
+
+        // User's Line
+        if (p.mode === 'practice') {
+            if (isDrawing) {
+                ctx.beginPath();
+                ctx.moveTo(drawStartX, drawStartY);
+                ctx.lineTo(currentX, currentY);
+                ctx.strokeStyle = "#f97316";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            } else if (userDrawnLine) {
+                const dx = userDrawnLine.x2 - userDrawnLine.x1;
+                const dy = userDrawnLine.y2 - userDrawnLine.y1;
+                const angle = Math.atan2(dy, dx);
+                
+                // Draw line projecting forward
+                ctx.beginPath();
+                ctx.moveTo(inc.x, inc.y);
+                ctx.lineTo(inc.x + Math.cos(angle)*400, inc.y + Math.sin(angle)*400);
+                ctx.strokeStyle = "#f97316";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+        }
+
+        // Point of Incidence (Red dot)
+        if (inc) {
+            ctx.beginPath();
+            ctx.arc(inc.x, inc.y, 6, 0, Math.PI*2);
+            ctx.fillStyle = "#ef4444"; 
+            ctx.fill();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+    }
+
+    // --- 4. INTERACTION HANDLING ---
+    function getMousePos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let cx = evt.clientX;
+        let cy = evt.clientY;
+
+        if (evt.touches && evt.touches.length > 0) {
+            cx = evt.touches[0].clientX;
+            cy = evt.touches[0].clientY;
+        }
+        return { x: (cx - rect.left) * scaleX, y: (cy - rect.top) * scaleY };
+    }
+
+    function handleStart(e) {
+        if (!currentPhase || currentPhase.mode === 'notes' || currentPhase.mode === 'complete' || currentPhase.mode === 'quiz') return;
+        
+        e.preventDefault();
+        const pos = getMousePos(e);
+
+        if (currentPhase.mode === 'learn') {
+            showTrueNormal = true;
+            nextBtn.disabled = false;
+            draw();
+        } 
+        else if (currentPhase.mode === 'practice' && nextBtn.disabled) {
+            isDrawing = true;
+            drawStartX = pos.x;
+            drawStartY = pos.y;
+            currentX = pos.x;
+            currentY = pos.y;
+            userDrawnLine = null; 
+            feedbackEl.innerText = "Dragging refracted ray...";
+            feedbackEl.style.color = "#64748b";
+            draw();
+        }
+    }
+
+    function handleMove(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const pos = getMousePos(e);
+        currentX = pos.x;
+        currentY = pos.y;
+        draw();
+    }
+
+    function handleEnd(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        isDrawing = false;
+        
+        const lineLen = Math.hypot(currentX - drawStartX, currentY - drawStartY);
+        if (lineLen < 10) {
+            feedbackEl.innerText = "Please drag your mouse to draw a line segment.";
+            feedbackEl.style.color = "#ef4444";
+            draw();
+            return;
+        }
+
+        userDrawnLine = { x1: drawStartX, y1: drawStartY, x2: currentX, y2: currentY };
+        const inc = { x: currentPhase.ray.endX, y: currentPhase.ray.endY };
+        
+        // --- SCORING CONFIGURATION VARIABLES ---
+        const MAX_START_ERROR = 30;  // Pixels allowed from the red dot to start drawing
+        const PERFECT_ANGLE_MARGIN = 4; // Degrees allowed for 100%
+        const ANGLE_DROPOFF_RATE = 20;  // How fast score drops off
+        // ---------------------------------------
+
+        // 1. Check distance to incidence point (must START at the red dot)
+        const distFromIncidence = Math.hypot(drawStartX - inc.x, drawStartY - inc.y);
+
+        let accuracy = 0;
+        let isSuccess = false;
+
+        if (distFromIncidence > MAX_START_ERROR) {
+            feedbackEl.style.color = "#ef4444";
+            feedbackEl.innerText = `Score 0%. You must click the red dot and drag outward to draw the refracted ray!`;
+            accuracy = 0;
+            userDrawnLine = null; // erase bad line
+        } else {
+            // Angle check
+            const drawnAngle = Math.atan2(currentY - drawStartY, currentX - drawStartX); 
+            let angleDiff = Math.abs(drawnAngle - currentPhase.correctAngle);
+            
+            // Normalize to 360 degrees (0 to 2PI)
+            angleDiff = angleDiff % (Math.PI * 2);
+            if (angleDiff > Math.PI) angleDiff = (Math.PI * 2) - angleDiff;
+            
+            const diffDeg = angleDiff * 180 / Math.PI;
+            
+            if (diffDeg <= PERFECT_ANGLE_MARGIN) {
+                accuracy = 100;
+            } else {
+                accuracy = Math.max(0, 100 - ((diffDeg - PERFECT_ANGLE_MARGIN) / ANGLE_DROPOFF_RATE) * 100);
+            }
+            
+            accuracy = Math.round(accuracy);
+
+            if (accuracy >= 85) {
+                feedbackEl.style.color = "#10b981";
+                feedbackEl.innerText = `Awesome! ${accuracy}% accurate.`;
+                showTrueNormal = true;
+                nextBtn.disabled = false;
+                isSuccess = true;
+            } else {
+                feedbackEl.style.color = "#ef4444";
+                feedbackEl.innerText = `Not quite right (${accuracy}%). You were off by ${Math.round(diffDeg)}°. Look at the rules! (Needs 85%+)`;
+                userDrawnLine = null;
+            }
+        }
+
+        totalAttempts++;
+        totalAccuracy += accuracy;
+        currentScore = Math.round(totalAccuracy / totalAttempts);
+        scoreDisplay.innerText = `Practice Score: ${currentScore}%`;
+        draw();
+    }
+
+    canvas.addEventListener('mousedown', handleStart);
+    canvas.addEventListener('mousemove', handleMove);
+    canvas.addEventListener('mouseup', handleEnd);
+    canvas.addEventListener('touchstart', handleStart, {passive: false});
+    canvas.addEventListener('touchmove', handleMove, {passive: false});
+    canvas.addEventListener('touchend', handleEnd);
+
+    // Navigation and Submission Logic
+    nextBtn.addEventListener('click', () => {
+        if (currentPhase.mode === 'complete') {
+            document.getElementById('modalScoreDisplay').innerText = currentScore;
+            document.getElementById('modalOverlay').style.display = 'flex';
+        } else {
+            phaseIndex++;
+            initPhase();
+        }
+    });
+
+    prevBtn.addEventListener('click', () => {
+        phaseIndex = Math.max(0, phaseIndex - 1);
+        initPhase();
+    });
+
+    restartBtn.addEventListener('click', () => {
+        phasesConfig = [];
+        phaseIndex = 0;
+        totalAttempts = 0;
+        totalAccuracy = 0;
+        currentScore = 0;
+        isSubmitted = false;
+        scoreDisplay.innerText = `Practice Score: 0%`;
+        initPhase();
+    });
+
+    // Modal Events
+    document.getElementById('modalCancelBtn').addEventListener('click', () => {
+        document.getElementById('modalOverlay').style.display = 'none';
+    });
+
+    document.getElementById('modalSubmitBtn').addEventListener('click', () => {
+        document.getElementById('modalOverlay').style.display = 'none';
+        isSubmitted = true;
+        
+        submitSimulation({
+            finalScore: currentScore,
+            totalAttempts: totalAttempts,
+            thresholdPassed: currentScore >= 80,
+            summary: `Student successfully passed the ray diagram threshold with a final average accuracy of ${currentScore}% across ${totalAttempts} practice attempts.`
+        });
+        
+        initPhase(); 
+    });
+
+    // Start Simulation
+    initPhase();
+
+</script>
+</body>
+</html>
